@@ -1,7 +1,7 @@
 # HELOC vs HELOAN — Renovation Loan Modeler
 
 A Next.js app that helps you model, compare, and decide between a HELOC and a
-home equity loan (HELOAN) for a home renovation. Built for an 800+ FICO
+home equity loan (HELOAN) for a home renovation. Built for a
 borrower in the SF Bay Area but parameters are fully editable.
 
 ## Features
