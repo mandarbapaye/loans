@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type {
+  BorrowerProfile,
   HelocInputs,
   HeloanInputs,
   RateData,
@@ -10,6 +11,7 @@ import { simulateHeloc, simulateHeloan, fmtMoney } from "@/lib/amort";
 import { recommend } from "@/lib/recommend";
 import { HelocForm } from "@/components/HelocForm";
 import { HeloanForm } from "@/components/HeloanForm";
+import { BorrowerProfileForm } from "@/components/BorrowerProfile";
 import {
   BalanceChart,
   ComparisonBalanceChart,
@@ -46,35 +48,56 @@ const DEFAULT_HELOAN: HeloanInputs = {
   extraPrincipal: 0,
 };
 
+const DEFAULT_PROFILE: BorrowerProfile = {
+  state: "CA",
+  creditScore: 800,
+};
+
 export default function Home() {
   const [mode, setMode] = useState<Mode>("COMPARE");
+  const [profile, setProfile] = useState<BorrowerProfile>(DEFAULT_PROFILE);
   const [helocInputs, setHelocInputs] = useState<HelocInputs>(DEFAULT_HELOC);
   const [heloanInputs, setHeloanInputs] = useState<HeloanInputs>(DEFAULT_HELOAN);
-  const [rates, setRates] = useState<
-    (RateData & { suggestedHelocRate: number; suggestedHeloanRate: number }) | null
-  >(null);
+  const [rates, setRates] = useState<RateData | null>(null);
   const [rateLoading, setRateLoading] = useState(true);
   const [rateError, setRateError] = useState<string | null>(null);
 
-  // Fetch live rates on load
+  // Fetch live rates whenever borrower profile changes. Debounce slightly
+  // so dragging the credit-score slider doesn't fire dozens of requests.
+  const fetchAbort = useRef<AbortController | null>(null);
   useEffect(() => {
-    setRateLoading(true);
-    fetch("/api/rates")
-      .then((r) => r.json())
-      .then((data) => {
-        setRates(data);
-        setHelocInputs((prev) => ({
-          ...prev,
-          annualRate: data.suggestedHelocRate ?? prev.annualRate,
-        }));
-        setHeloanInputs((prev) => ({
-          ...prev,
-          annualRate: data.suggestedHeloanRate ?? prev.annualRate,
-        }));
-      })
-      .catch((e) => setRateError(String(e)))
-      .finally(() => setRateLoading(false));
-  }, []);
+    const handle = setTimeout(() => {
+      if (fetchAbort.current) fetchAbort.current.abort();
+      const ctrl = new AbortController();
+      fetchAbort.current = ctrl;
+      setRateLoading(true);
+      const params = new URLSearchParams({
+        state: profile.state,
+        creditScore: String(profile.creditScore),
+      });
+      fetch(`/api/rates?${params}`, { signal: ctrl.signal })
+        .then((r) => r.json())
+        .then((data: RateData) => {
+          setRates(data);
+          setHelocInputs((prev) => ({
+            ...prev,
+            annualRate: data.suggestedHelocRate ?? prev.annualRate,
+          }));
+          setHeloanInputs((prev) => ({
+            ...prev,
+            annualRate: data.suggestedHeloanRate ?? prev.annualRate,
+          }));
+          setRateError(null);
+        })
+        .catch((e) => {
+          if (e.name !== "AbortError") setRateError(String(e));
+        })
+        .finally(() => {
+          if (!ctrl.signal.aborted) setRateLoading(false);
+        });
+    }, 250);
+    return () => clearTimeout(handle);
+  }, [profile.state, profile.creditScore]);
 
   const helocResult = useMemo(() => simulateHeloc(helocInputs), [helocInputs]);
   const heloanResult = useMemo(() => simulateHeloan(heloanInputs), [heloanInputs]);
@@ -124,6 +147,16 @@ export default function Home() {
       </header>
 
       <div className="max-w-7xl mx-auto p-6 space-y-6">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div className="lg:col-span-2">
+            <BorrowerProfileForm value={profile} onChange={setProfile} />
+          </div>
+          <div className="card">
+            <h2 className="card-title">Looked-up rates</h2>
+            <RateBreakdown rates={rates} loading={rateLoading} error={rateError} />
+          </div>
+        </div>
+
         {mode === "HELOC" && (
           <SingleView
             kind="HELOC"
@@ -177,23 +210,68 @@ function RateBanner({
   loading,
   error,
 }: {
-  rates: (RateData & { suggestedHelocRate: number; suggestedHeloanRate: number }) | null;
+  rates: RateData | null;
   loading: boolean;
   error: string | null;
 }) {
-  if (loading) return <div className="text-xs text-slate-500">Fetching live rates…</div>;
+  if (loading && !rates)
+    return <div className="text-xs text-slate-500">Looking up rates…</div>;
   if (error || !rates)
     return <div className="text-xs text-red-600">Rate fetch failed; using defaults.</div>;
   return (
     <div className="text-right">
       <div className="text-xs text-slate-500">
-        Live rates as of {rates.asOf} · {rates.region}
+        {loading ? "Updating…" : `As of ${rates.asOf}`}
       </div>
       <div className="text-sm font-medium text-slate-900">
         HELOC {(rates.suggestedHelocRate * 100).toFixed(2)}% · HELOAN{" "}
         {(rates.suggestedHeloanRate * 100).toFixed(2)}%
       </div>
-      <div className="text-[10px] text-slate-400">{rates.source}</div>
+      <div className="text-[10px] text-slate-400">{rates.region}</div>
+    </div>
+  );
+}
+
+function RateBreakdown({
+  rates,
+  loading,
+  error,
+}: {
+  rates: RateData | null;
+  loading: boolean;
+  error: string | null;
+}) {
+  if (loading && !rates)
+    return <div className="text-sm text-slate-500">Looking up rates…</div>;
+  if (error || !rates)
+    return <div className="text-sm text-red-600">Rate fetch failed: {error}</div>;
+  return (
+    <div>
+      <div className="grid grid-cols-2 gap-2 mb-4">
+        <div className="bg-blue-50 rounded-lg p-3">
+          <div className="text-xs text-blue-700 font-medium">HELOC</div>
+          <div className="text-xl font-bold text-blue-900">
+            {(rates.suggestedHelocRate * 100).toFixed(2)}%
+          </div>
+        </div>
+        <div className="bg-red-50 rounded-lg p-3">
+          <div className="text-xs text-red-700 font-medium">HELOAN</div>
+          <div className="text-xl font-bold text-red-900">
+            {(rates.suggestedHeloanRate * 100).toFixed(2)}%
+          </div>
+        </div>
+      </div>
+      <ul className="space-y-1.5 text-xs text-slate-600">
+        {rates.adjustments.map((a, i) => (
+          <li key={i} className="flex gap-2">
+            <span className="text-slate-400">•</span>
+            <span>{a.label}</span>
+          </li>
+        ))}
+      </ul>
+      <p className="text-[10px] text-slate-400 mt-3">
+        As of {rates.asOf} · {rates.source}
+      </p>
     </div>
   );
 }

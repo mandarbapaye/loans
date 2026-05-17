@@ -56,11 +56,25 @@ export interface AmortResult {
   repayPhaseFirstPayment: number | null; // HELOC: first P&I payment when repay starts
 }
 
+export interface RateAdjustment {
+  label: string;
+  helocDelta: number; // decimal, applied additively (e.g. -0.003 = -0.30pp)
+  heloanDelta: number;
+}
+
 export interface RateData {
-  helocRate: number; // decimal, e.g., 0.072
-  heloanRate: number; // decimal
-  asOf: string; // ISO date
-  source: string; // human-readable
+  helocRate: number; // decimal, national avg baseline
+  heloanRate: number;
+  suggestedHelocRate: number; // after all adjustments
+  suggestedHeloanRate: number;
+  asOf: string;
+  source: string;
   region: string;
+  adjustments: RateAdjustment[]; // transparent breakdown
   notes?: string;
+}
+
+export interface BorrowerProfile {
+  state: string; // two-letter US state code, e.g. "CA"
+  creditScore: number; // FICO
 }
