@@ -1,0 +1,74 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --background: #f8fafc;
+  --foreground: #0f172a;
+}
+
+html, body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+}
+
+.card {
+  @apply bg-white rounded-xl shadow-sm border border-slate-200 p-5;
+}
+
+.card-title {
+  @apply text-base font-semibold text-slate-900 mb-3;
+}
+
+.label {
+  @apply text-xs font-medium text-slate-600 uppercase tracking-wide;
+}
+
+.input {
+  @apply w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent;
+}
+
+.btn {
+  @apply px-4 py-2 rounded-lg text-sm font-medium transition;
+}
+
+.btn-primary {
+  @apply bg-brand-600 text-white hover:bg-brand-700;
+}
+
+.btn-ghost {
+  @apply bg-slate-100 text-slate-700 hover:bg-slate-200;
+}
+
+.pill {
+  @apply px-3 py-1 rounded-full text-xs font-medium;
+}
+
+.tab {
+  @apply px-4 py-2 text-sm font-medium border-b-2 cursor-pointer transition-colors;
+}
+
+.tab-active {
+  @apply border-brand-600 text-brand-700;
+}
+
+.tab-inactive {
+  @apply border-transparent text-slate-500 hover:text-slate-700;
+}
+
+table.amort {
+  @apply w-full text-sm;
+}
+table.amort th {
+  @apply text-left py-2 px-3 text-xs font-semibold uppercase tracking-wide text-slate-500 bg-slate-50;
+}
+table.amort td {
+  @apply py-2 px-3 border-t border-slate-100;
+}
+table.amort tr.phase-draw td:first-child {
+  @apply border-l-4 border-l-emerald-400;
+}
+table.amort tr.phase-repay td:first-child {
+  @apply border-l-4 border-l-amber-400;
+}
